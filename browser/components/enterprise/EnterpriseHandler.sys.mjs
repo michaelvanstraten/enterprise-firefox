@@ -12,6 +12,7 @@ ChromeUtils.defineLazyGetter(lazy, "localization", () => {
 });
 
 ChromeUtils.defineESModuleGetters(lazy, {
+  getFxAccountsSingleton: "resource://gre/modules/FxAccounts.sys.mjs",
   initiateShutdown:
     "moz-src:///toolkit/components/enterprise/modules/EnterpriseCommon.sys.mjs",
   createEnterpriseLogger:
@@ -54,7 +55,24 @@ export const EnterpriseHandler = {
       return;
     }
     this._initLockingPrefObservers();
+    this._ensureDeviceRegistered();
     this._initUrlbarButtons(window);
+  },
+
+  /**
+   * Makes sure this device is registered with FxA once per session.
+   */
+  _ensureDeviceRegistered() {
+    if (!Services.felt?.isFeltBrowser() || this._deviceRegistrationStarted) {
+      return;
+    }
+    this._deviceRegistrationStarted = true;
+    lazy
+      .getFxAccountsSingleton()
+      .device.updateDeviceRegistrationIfNecessary()
+      .catch(e => {
+        lazy.log.error(`Failed to register the device with FxA: ${e}`);
+      });
   },
 
   /**
